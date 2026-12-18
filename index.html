@@ -280,7 +280,7 @@ input[type=range]{padding:0}
 <section class="card" id="sec-settings">
 <h2>الإعدادات: Gemini والثيمات والنسخة الاحتياطية</h2>
 <h3>مساعد Gemini — المفتاح على جهازك فقط</h3>
-<p>المفتاح يُحفظ في متصفح جهازك فقط، ويُرسل فقط في ترويسة <span dir="ltr">x-goog-api-key</span>، ولا يظهر أبداً في رابط ولا في النسخة الاحتياطية ولا في الدردشة. النماذج بالترتيب: <span dir="ltr">gemini-3.8-flash</span> ثم <span dir="ltr">gemini-3.5-flash-lite</span>، مع إعادة محاولة وتناوب بينهما، ثم مسار احتياطي محلي عند الفشل. يولّد النص والكابشن ووصف النشر واقتراح الستايل.</p>
+<p>المفتاح يُحفظ في متصفح جهازك فقط، ويُرسل فقط في ترويسة <span dir="ltr">x-goog-api-key</span>، ولا يظهر أبداً في رابط ولا في النسخة الاحتياطية ولا في الدردشة. النماذج بالترتيب: <span dir="ltr">gemini-helium</span> ثم <span dir="ltr">gemini-3.8-flash</span> ثم <span dir="ltr">gemini-3.5-flash-lite</span>، مع انتقال تلقائي للنموذج التالي عند أي تعذّر، ويظهر اسم النموذج الذي نجح فعلاً عند اختبار الاتصال، ثم مسار احتياطي محلي عند الفشل. يولّد النص والكابشن ووصف النشر واقتراح الستايل.</p>
 <label for="geminiKey">مفتاح Gemini</label><input id="geminiKey" type="password" autocomplete="off">
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="btnSaveKey" type="button" class="primary">حفظ المفتاح على الجهاز</button><button id="btnTestKey" type="button">اختبار الاتصال</button><button id="btnDeleteKey" type="button">حذف المفتاح</button></div>
 <p id="geminiStatus"><small>لم يُدخل مفتاح بعد. يعمل التوليد المحلي بدونه.</small></p>
@@ -300,7 +300,8 @@ input[type=range]{padding:0}
 "use strict";
 /* ===== دوال منطقية نقية — قابلة للاختبار دون متصفح ===== */
 const CREDIT="من إعداد الأستاذ غلوج يوسف ناظر التعليم الابتدائي مدرسة 08 ماي 45 أولاد رشاش ولاية خنشلة جميع الحقوق محفوظة 2026";
-const GEMINI_MODELS=['gemini-3.8-flash','gemini-3.5-flash-lite'];
+const GEMINI_MODELS=['gemini-helium','gemini-3.8-flash','gemini-3.5-flash-lite'];
+let LAST_GEMINI_MODEL='';
 const STYLES=[
  {id:"steps",name:"خطوات منظمة",desc:"ترقيم واضح وخطوات متتابعة",bg:"#1a2b4a",fg:"#ffffff",accent:"#d4a017"},
  {id:"paper",name:"ورق متحرك",desc:"ورق دافئ وحواف ناعمة",bg:"#f7f0dd",fg:"#3d2f1e",accent:"#8a5a2b"},
@@ -547,7 +548,7 @@ async function geminiCall(prompt){
   if(!key) return null;
   for(const model of GEMINI_MODELS){
     try{ const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
-      if(!r.ok) continue; const j=await r.json(); const t=j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0]&&j.candidates[0].content.parts[0].text; if(t) return t;
+      if(!r.ok) continue; const j=await r.json(); const t=j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0]&&j.candidates[0].content.parts[0].text; if(t){ LAST_GEMINI_MODEL=model; return t; }
     }catch(e){ continue; }
   }
   return null;
@@ -598,7 +599,7 @@ function bind(){
   $("btnExportSRT").addEventListener("click",()=>{ const srt=generateSRT(current.scenes||[],current.captionMode,current.wpm); if(!srt){$("exportStatus").textContent="لا مشاهد لتصدير SRT — ولّد المشاهد أولاً."; return} download((current.name||"reel")+".srt",srt,"text/plain;charset=utf-8"); $("exportStatus").textContent="تم تصدير ملف SRT."; });
   $("btnExportPack").addEventListener("click",()=>{ download("PUBLISH_PACK.txt",$("publishPack").value,"text/plain;charset=utf-8"); $("exportStatus").textContent="تم تصدير حزمة النشر."; });
   $("btnExportCover").addEventListener("click",()=>{ const idx=parseInt($("coverScene").value,10)||0; const sc=current.scenes[idx]; if(!sc){$("exportStatus").textContent="لا مشهد لتصدير الغلاف."; return} const cv=$("exportCanvas"), ctx=cv.getContext("2d"); drawSceneOnCanvas(ctx,sc,styleById(current.style),0.5); cv.toBlob(b=>{ if(!b) return; const a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=(current.name||"cover")+".png"; a.click(); exportsCount++; saveAll(); renderStats(); $("exportStatus").textContent="تم تصدير الغلاف PNG من مشهد "+(idx+1)+"."; },"image/png"); });
-  $("btnDownloadHTML").addEventListener("click",()=>{ download("studio-reels-ghloudj-youssef-v1.0.html","<!DOCTYPE html>\n"+document.documentElement.outerHTML,"text/html;charset=utf-8"); $("exportStatus").textContent="تم تنزيل نسخة HTML."; });
+  $("btnDownloadHTML").addEventListener("click",()=>{ download("studio-reels-ghloudj-youssef-v1.1.html","<!DOCTYPE html>\n"+document.documentElement.outerHTML,"text/html;charset=utf-8"); $("exportStatus").textContent="تم تنزيل نسخة HTML."; });
   $("btnPreviewExport").addEventListener("click",()=>{ renderPreview(); $("exportStatus").textContent="المعاينة محدثة — راجعها قبل التصدير."; });
   $("btnExportVideo").addEventListener("click",()=>startExport(false));
   $("btnRenderChanged").addEventListener("click",()=>startExport(true));
@@ -606,7 +607,7 @@ function bind(){
   // Gemini key
   const savedKey=localStorage.getItem(LS_KEY)||""; if(savedKey){$("geminiKey").value=savedKey; $("geminiStatus").textContent="مفتاح محفوظ على هذا الجهاز فقط. لا يظهر في النسخة الاحتياطية ولا في أي رابط.";}
   $("btnSaveKey").addEventListener("click",()=>{ const k=$("geminiKey").value.trim(); if(!k){$("geminiStatus").textContent="اكتب المفتاح أولاً."; return} localStorage.setItem(LS_KEY,k); $("geminiStatus").textContent="تم حفظ المفتاح على جهازك فقط."; });
-  $("btnTestKey").addEventListener("click",async()=>{ $("geminiStatus").textContent="جارٍ اختبار الاتصال..."; const t=await geminiCall("قل: الاتصال يعمل"); $("geminiStatus").textContent=t?("الاتصال يعمل. رد Gemini: "+t.slice(0,120)):("تعذّر الاتصال بأي نموذج. تحقق من المفتاح والإنترنت، وسيعمل التوليد المحلي."); });
+  $("btnTestKey").addEventListener("click",async()=>{ $("geminiStatus").textContent="جارٍ اختبار الاتصال..."; const t=await geminiCall("قل: الاتصال يعمل"); $("geminiStatus").textContent=t?("الاتصال يعمل بالنموذج: "+LAST_GEMINI_MODEL+" — رد Gemini: "+t.slice(0,120)):("تعذّر الاتصال بأي نموذج. تحقق من المفتاح والإنترنت، وسيعمل التوليد المحلي."); });
   $("btnDeleteKey").addEventListener("click",()=>{ localStorage.removeItem(LS_KEY); $("geminiKey").value=""; $("geminiStatus").textContent="تم حذف المفتاح من الجهاز."; });
   $("btnDay").addEventListener("click",()=>{document.documentElement.setAttribute("data-mode","light"); autosave()});
   $("btnNight").addEventListener("click",()=>{document.documentElement.setAttribute("data-mode","dark"); autosave()});
